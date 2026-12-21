@@ -1,78 +1,114 @@
 # RFQ Intel
 
-Automated PDF-to-structured-data pipeline for UK industrial distributors. Converts messy supplier quote PDFs into validated, Sage/Cin7-ready records with deterministic math guardrails and full PostgreSQL audit trails.
+Turns RFQ and invoice PDFs into structured, checked, human-approved data. Built for engineering and industrial suppliers, where the documents are messy and a wrong number costs money.
 
-## Features
-- **Structured Extraction:** Extracts line items and quote metadata from unstructured PDFs using LLM APIs.
-- **Deterministic Validation:** Enforces strict Pydantic schemas and exact decimal math (`Decimal` / PostgreSQL `NUMERIC`) to eliminate floating-point drift and silent LLM math errors.
-- **Review Routing:** Flags low-confidence fields or mismatched line/VAT totals into a `NEEDS_REVIEW` queue instead of corrupting downstream data.
-- **Audit Trails:** Persists documents, extraction runs, records, and review flags in PostgreSQL with parameterized SQL throughout.
-- **Automated Tests:** Covered by `pytest` verification checks.
+An LLM fills in a typed form from the document. Code then checks the result and raises plain-English review flags, and nothing can be exported until a person has approved it.
 
-## Tech Stack
-- **Backend:** Python 3.12+, FastAPI, Pydantic
-- **Database:** PostgreSQL (`psycopg`)
-- **AI / Extraction:** [OpenAI / Anthropic API]
-- **Tooling:** `uv`, `pytest`
+## How it works
+
+1. **Upload** a PDF through the API, with a document type of `rfq` or `invoice`.
+2. **Extract text** with pypdf. Scanned PDFs (no text layer) are refused with a clear error and are not sent to the model.
+3. **Fill in the form.** The text goes to the model, which returns a Pydantic schema (`schemas.py`). Every field can be `null`, so the model can say "not in the document" and doesn't have to invent a value.
+4. **Check in code** (`checks.py`). Flags are raised for invisible junk characters, impossible dates, and totals that don't add up.
+5. **Save in one transaction** (`db.py`): the document, the run receipt (model, tokens, cost), the extracted record, and any flags. If any part fails, nothing is saved.
+6. **Review.** A person resolves flags and approves the document. Approval is blocked while any flag is open.
+7. **Export** approved records as JSON or CSV. Unapproved records can't be exported.
+
+## Reliability
+
+- **Retries.** Temporary failures (dropped connection, 429, 5xx) are retried with exponential backoff and random jitter. Permanent ones (bad key, retired model, invalid request) fail immediately.
+- **Timeout.** Every API call has a 30 second timeout.
+- **Bad output.** A refusal, or an answer that fails schema validation, becomes a clean `LLMOutputError`. It is not retried.
+- **Exact money.** Prices and totals use `Decimal` in Python and `NUMERIC` in PostgreSQL, so there's no floating-point drift.
+- **Cost tracking.** Every call records input tokens, output tokens and cost, so cost per document can be calculated from real numbers.
+- **Two layers of protection.** Field descriptions in the schema steer the model (advice it can ignore). The code checks catch what slips through (rules it can't ignore).
+
+## Tech stack
+
+Python 3.12, FastAPI, Pydantic v2, PostgreSQL (psycopg), OpenAI Responses API, uv, pytest.
 
 ## Setup
-1. Install `uv` and PostgreSQL.
+
+1. Install [uv](https://docs.astral.sh/uv/) and PostgreSQL.
 2. Install dependencies:
+
    ```bash
    uv sync
+   ```
 
-```
+3. Create the database and tables:
 
-3. Create the database:
-```bash
-createdb rfq_intel
+   ```bash
+   createdb rfq_intel
+   psql rfq_intel -f schema.sql
+   ```
 
-```
+4. Create a `.env` file in the project folder (never commit it):
 
+   ```
+   OPENAI_API_KEY=your-key-here
+   OPENAI_MODEL=gpt-6.1-terra
+   ```
 
-4. Create your config file and fill in real values:
-```bash
-cp .env.example .env
-
-```
-
-
-* `DATABASE_URL`: your PostgreSQL connection string
-* `[API_KEY_VAR]`: your LLM provider API key
-* `[OTHER_VARS]`: any auth or config variables
-
-
+   `OPENAI_MODEL` is the model name. Model names get retired, so check OpenAI's deprecations page if you get a 404. Prices are set in `llm.py` (`PRICES`) and must match the model you choose.
 
 ## Run
 
 ```bash
 uv run fastapi dev api.py
-
 ```
 
-*(Replace `api.py` with `app/main.py` or your entrypoint filename if different.)*
-
-Interactive docs: `http://127.0.0.1:8000/docs`
-
-## Test
-
-```bash
-uv run pytest
-
-```
+Interactive docs: http://127.0.0.1:8000/docs
 
 ## Endpoints
 
-| Method | Path | Auth | Description |
-| --- | --- | --- | --- |
-| `POST` | `/[upload-endpoint]` | [No/Yes] | Upload a supplier quote PDF and run extraction |
-| `GET` | `/[records-endpoint]` | [No/Yes] | List extracted quotes and review status |
-| `GET` | `/[record-detail-endpoint]` | [No/Yes] | Retrieve line items, totals, and flags for one quote |
+There's no authentication yet.
 
-## Known Limitations
+| Method | Path | Description |
+| --- | --- | --- |
+| `POST` | `/documents` | Upload a PDF. Form fields: `doc_type` (`rfq` or `invoice`) and `file`. |
+| `GET` | `/documents` | List documents with their count of open flags. |
+| `GET` | `/documents/{id}` | The extracted form and its flags. |
+| `POST` | `/flags/{id}/resolve` | Mark a flag as handled. |
+| `POST` | `/documents/{id}/approve` | Approve a document. Returns 409 while flags are open. |
+| `GET` | `/documents/{id}/export?format=json\|csv` | Export an approved record. Returns 409 if not approved. |
 
-* Tables are initialized on app startup rather than via versioned Alembic migrations.
-* Docker containerization and CI/CD pipelines are planned for the next phase.
-* [Add any other known edge case, e.g., single-currency GBP assumption or scanned PDFs requiring OCR.]
+## Tests
 
+Unit and API tests fake the model call, so they cost nothing:
+
+```bash
+createdb rfq_intel_test
+psql rfq_intel_test -f schema.sql
+uv run pytest
 ```
+
+The golden set runs six known documents through the real model and scores the output field by field (about one US cent per run):
+
+```bash
+uv run python run_golden.py
+```
+
+## Project layout
+
+| File | Job |
+| --- | --- |
+| `schemas.py` | The forms the model fills in (Party, LineItem, Invoice, RFQ) |
+| `llm.py` | The model call: retries, timeout, cost, error handling |
+| `checks.py` | Code checks that produce review flags |
+| `pipeline.py` | Extract, check and save, as one function |
+| `db.py` | Saves a whole extraction in one transaction |
+| `api.py` | The web API |
+| `schema.sql` | The database tables |
+| `golden_set.py`, `run_golden.py` | Sample documents with known answers, and the scorer |
+| `scratch/` | Learning experiments, not part of the application |
+
+## Known limitations
+
+- Scanned PDFs are refused. There's no OCR yet.
+- No duplicate detection: uploading the same file twice creates two records.
+- No authentication on the API.
+- The model's temperature can't be set (the current model rejects it), so run-to-run variation is handled by field descriptions and code checks.
+- The golden set is six short documents. It measures change between versions, not real-world accuracy.
+- Tables are created by running `schema.sql`. There's no migration tool.
+- Not yet containerised, and there's no CI pipeline.
