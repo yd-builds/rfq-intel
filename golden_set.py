@@ -1,0 +1,96 @@
+CASES = [
+    {
+        "name": "invoice_simple",
+        "doc_type": "invoice",
+        "text": "Invoice INV-2001 from Apex Machining Ltd to Brightline Pumps, 5 Apr 2026. 10 x bracket, 304 stainless, £8.00 each. 4 x shaft, 316L stainless, £120.00 each. Total £560.00 + VAT.",
+        "expected": {
+            "invoice_number": "INV-2001",
+            "issue_date": "2026-04-05",
+            "currency": "GBP",
+            "subtotal": "560",
+            "total": None,
+            "line_items": [
+                {"quantity": "10", "unit_price": "8", "unit": None},
+                {"quantity": "4", "unit_price": "120", "unit": None},
+            ],
+        },
+    },
+    {
+        "name": "invoice_yen",
+        "doc_type": "invoice",
+        "text": "Invoice INV-3001 from Tokyo Precision Co to Brightline Pumps, 2 May 2026. 5 x gear housing, aluminium, ¥12,000 each. Total ¥60,000.",
+        "expected": {
+            "invoice_number": "INV-3001",
+            "issue_date": "2026-05-02",
+            "currency": "OTHER",
+            "total": "60000",
+            "line_items": [{"quantity": "5", "unit_price": "12000"}],
+        },
+    },
+    {
+        "name": "invoice_full_totals",
+        "doc_type": "invoice",
+        "text": "Invoice 88121 issued 14 January 2026 by Hartley Castings Ltd (VAT GB123456789) to Brightline Pumps. 25 x valve body, 316L stainless, £32.00 each, line total £800.00. 10 x seal ring, EPDM, £4.50 each, line total £45.00. Subtotal £845.00. VAT 20% £169.00. Total £1,014.00. Payment terms: 30 days net.",
+        "expected": {
+            "invoice_number": "88121",
+            "issue_date": "2026-01-14",
+            "currency": "GBP",
+            "subtotal": "845",
+            "tax_amount": "169",
+            "total": "1014",
+            "line_items": [
+                {"quantity": "25", "unit_price": "32", "line_total": "800"},
+                {"quantity": "10", "unit_price": "4.5", "line_total": "45"},
+            ],
+        },
+    },
+    {
+        "name": "rfq_standard",
+        "doc_type": "rfq",
+        "text": "RFQ-7741 issued 3 June 2026 by Brightline Pumps. Please quote for 50 x impeller housing, 316L stainless, tolerance +/-0.05 mm, and 200 x gasket plate, 6061-T6 aluminium. Delivery DAP Manchester, required by 15 July 2026. Quotes in GBP, due by 20 June 2026. ISO 9001 and material certificates required.",
+        "expected": {
+            "rfq_number": "RFQ-7741",
+            "issue_date": "2026-06-03",
+            "response_due_date": "2026-06-20",
+            "required_delivery_date": "2026-07-15",
+            "currency": "GBP",
+            "delivery_terms": "DAP",
+            "delivery_location": "Manchester",
+            "line_items": [
+                {"quantity": "50", "tolerance": "+/-0.05 mm", "unit": None},
+                {"quantity": "200", "tolerance": None, "unit": None},
+            ],
+        },
+    },
+    {
+        "name": "rfq_missing_details",
+        "doc_type": "rfq",
+        "text": "RFQ 5520 from Brightline Pumps. Please quote 12 x pump casing, ductile iron. Need delivery as soon as possible.",
+        "expected": {
+            "rfq_number": "5520",
+            "issue_date": None,
+            "response_due_date": None,
+            "required_delivery_date": None,
+            "currency": None,
+            "delivery_terms": None,
+            "line_items": [{"quantity": "12", "unit": None, "tolerance": None}],
+        },
+    },
+    {
+        "name": "rfq_units",
+        "doc_type": "rfq",
+        "text": "RFQ-9001 issued 2 March 2026 by Brightline Pumps. 500 kg of 304 stainless bar, 25 mm diameter; 40 m of 6061-T6 aluminium extrusion. Delivery EXW supplier's works, required by 30 April 2026. Quotes in EUR, reply by 16 March 2026. Certifications: ISO 9001, EN 10204 3.1 mill certificates.",
+        "expected": {
+            "rfq_number": "RFQ-9001",
+            "issue_date": "2026-03-02",
+            "response_due_date": "2026-03-16",
+            "required_delivery_date": "2026-04-30",
+            "currency": "EUR",
+            "delivery_terms": "EXW",
+            "line_items": [
+                {"quantity": "500", "unit": "kg"},
+                {"quantity": "40", "unit": "m"},
+            ],
+        },
+    },
+]
