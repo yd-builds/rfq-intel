@@ -64,6 +64,7 @@ def extract(text: str, schema: type[BaseModel], system: str, max_attempts: int =
                     {"role": "user", "content": text},
                 ],
                 text_format=schema,
+                max_output_tokens=12000,
             )
         except ValidationError as exc:
             raise LLMOutputError(f"Model output failed validation: {exc}") from exc
@@ -77,8 +78,14 @@ def extract(text: str, schema: type[BaseModel], system: str, max_attempts: int =
             continue
 
         latency = time.perf_counter() - started
+        if resp.status == "incomplete":
+            reason = resp.incomplete_details.reason if resp.incomplete_details else "unknown"
+            raise LLMOutputError(
+                f"Response was cut off before it finished (reason: {reason}). "
+                "Consider raising max_output_tokens."
+            )
         if resp.output_parsed is None:
-            raise LLMOutputError("No parsed output (possible refusal or incomplete response)")
+            raise LLMOutputError("No parsed output (possible refusal)")
 
         in_tok, out_tok = resp.usage.input_tokens, resp.usage.output_tokens
         cost = compute_cost(in_tok, out_tok)

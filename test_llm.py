@@ -1,23 +1,24 @@
 import httpx
-from openai import APIConnectionError
 import pytest
+from openai import APIConnectionError
 
 import llm
 from schemas import Invoice
 
+
 class FakeResponse:
+    status = "completed"
+    incomplete_details = None
     output_parsed = None
 
     class usage:
         input_tokens = 100
         output_tokens = 50
 
-def test_refusal_raises_clear_error(monkeypatch):
-    monkeypatch.setattr(llm.client.responses, "parse", lambda **kwargs: FakeResponse())
-    with pytest.raises(llm.LLMOutputError):
-        llm.extract("anything", Invoice, system="test") 
 
 class FakeSuccess:
+    status = "completed"
+    incomplete_details = None
     output_parsed = Invoice(
         invoice_number="X1", issue_date=None, due_date=None, seller=None,
         buyer=None, currency=None, line_items=[], subtotal=None,
@@ -27,6 +28,31 @@ class FakeSuccess:
     class usage:
         input_tokens = 100
         output_tokens = 50
+
+
+class FakeIncomplete:
+    status = "incomplete"
+    output_parsed = None
+
+    class incomplete_details:
+        reason = "max_output_tokens"
+
+    class usage:
+        input_tokens = 100
+        output_tokens = 50
+
+
+def test_refusal_raises_clean_error(monkeypatch):
+    monkeypatch.setattr(llm.client.responses, "parse", lambda **kwargs: FakeResponse())
+    with pytest.raises(llm.LLMOutputError):
+        llm.extract("anything", Invoice, system="test")
+
+
+def test_cut_off_answer_gives_clear_error(monkeypatch):
+    monkeypatch.setattr(llm.client.responses, "parse", lambda **kwargs: FakeIncomplete())
+    with pytest.raises(llm.LLMOutputError) as info:
+        llm.extract("anything", Invoice, system="test")
+    assert "max_output_tokens" in str(info.value)
 
 
 def test_retries_then_succeeds(monkeypatch):
