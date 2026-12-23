@@ -96,3 +96,14 @@ def check_date_plausible(document: str, field: str, value: date | None) -> dict 
             'message': 'The year looks wrong. Please check the original document.',
         }
     return None
+
+def flags_from_uncertain(document: str, uncertain_fields: list) -> list[dict]:
+    return [
+        {
+            'document': document,
+            'field': item.field,
+            'value': None,
+            'message': f'The model was unsure: {item.reason} Please check the original document.',
+        }
+        for item in uncertain_fields
+    ]

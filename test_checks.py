@@ -4,6 +4,9 @@ from decimal import Decimal
 from checks import check_computed_subtotal, check_issue_date, has_junk
 from schemas import LineItem
 
+from checks import flags_from_uncertain
+from schemas import UncertainField
+
 def make_item(quantity, unit_price):
     return LineItem(
         description=None,
@@ -44,3 +47,15 @@ def test_wrong_subtotal_is_flagged():
     flag = check_computed_subtotal("INV-1", items, Decimal("600"))
     assert flag is not None
     assert "560" in flag["message"]
+
+def test_uncertain_field_becomes_flag():
+    flags = flags_from_uncertain(
+        "INV-1", [UncertainField(field="total", reason="Unclear whether VAT is included.")]
+    )
+    assert len(flags) == 1
+    assert flags[0]["field"] == "total"
+    assert "Unclear whether VAT" in flags[0]["message"]
+
+
+def test_no_uncertainty_means_no_flags():
+    assert flags_from_uncertain("INV-1", []) == []

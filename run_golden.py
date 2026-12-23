@@ -1,9 +1,7 @@
 from decimal import Decimal, InvalidOperation
-
 from golden_set import CASES
 from llm import extract
 from schemas import RFQ, Invoice
-
 from prompts import system_prompt
 
 SCHEMAS = {"rfq": RFQ, "invoice": Invoice}
@@ -53,6 +51,7 @@ for case in CASES:
     checks_total += len(results)
     checks_ok += ok
     print(f"{case['name']}: {ok}/{len(results)}")
+    print("   uncertain:", [(u.field, u.reason) for u in result.parsed.uncertain_fields])
     for label, want, got, good in results:
         if not good:
             print(f"    MISMATCH {label}: expected {want!r}, got {got!r}")

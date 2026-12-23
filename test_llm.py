@@ -23,6 +23,7 @@ class FakeSuccess:
         invoice_number="X1", issue_date=None, due_date=None, seller=None,
         buyer=None, currency=None, line_items=[], subtotal=None,
         tax_amount=None, total=None, payment_terms=None,
+        uncertain_fields=[],
     )
 
     class usage:

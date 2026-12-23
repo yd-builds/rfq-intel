@@ -1,4 +1,8 @@
-BASE = "Extract {doc_type} data. Use null for anything not stated."
+BASE = (
+    "Extract {doc_type} data. Use null for anything not stated. "
+    "If a field is ambiguous and you had to choose between readings, still give your best reading "
+    "and list the field in uncertain_fields with a short reason."
+)
 
 INVOICE_RULES = """
 
