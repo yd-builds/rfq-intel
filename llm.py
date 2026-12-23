@@ -14,8 +14,8 @@ log = logging.getLogger(__name__)
 MODEL = os.environ["OPENAI_MODEL"]
 client = OpenAI(timeout=120.0, max_retries=0)
 
-PRICES: dict[str, tuple[Decimal, Decimal]] = {
-    MODEL: (Decimal("1.00"), Decimal("5.00")),
+PRICES: dict[str, tuple[Decimal, Decimal, Decimal]] = {
+    MODEL: (Decimal("1.00"), Decimal("0.05"), Decimal("5.00")),
 }
 
 class LLMCallFailed(Exception):
@@ -33,6 +33,7 @@ class CallResult:
     output_tokens: int
     cost_usd: Decimal
     latency_s: float
+    cached_tokens: int = 0
 
 
 def should_retry(exc: OpenAIError) -> bool:
@@ -48,9 +49,12 @@ def backoff_delay(attempt: int, base: float = 1.0, cap: float = 20.0) -> float:
     return random.uniform(0, min(cap, base * 2**attempt))
 
 
-def compute_cost(input_tokens: int, output_tokens: int) -> Decimal:
-    input_price, output_price = PRICES[MODEL]
-    return (input_tokens * input_price + output_tokens * output_price) / Decimal("1000000")
+def compute_cost(input_tokens: int, output_tokens: int, cached_tokens: int = 0) -> Decimal:
+    input_price, cached_price, output_price = PRICES[MODEL]
+    uncached = input_tokens - cached_tokens
+    return (
+        uncached * input_price + cached_tokens * cached_price + output_tokens * output_price
+    ) / Decimal("1000000")
 
 
 def extract(text: str, schema: type[BaseModel], system: str, max_attempts: int = 4) -> CallResult:
@@ -86,10 +90,13 @@ def extract(text: str, schema: type[BaseModel], system: str, max_attempts: int =
             )
         if resp.output_parsed is None:
             raise LLMOutputError("No parsed output (possible refusal)")
-
         in_tok, out_tok = resp.usage.input_tokens, resp.usage.output_tokens
-        cost = compute_cost(in_tok, out_tok)
-        log.info("llm ok model=%s in=%d out=%d cost=$%s latency=%.2fs", MODEL, in_tok, out_tok, cost, latency)
-        return CallResult(resp.output_parsed, in_tok, out_tok, cost, latency)
-
+        details = getattr(resp.usage, "input_tokens_details", None)
+        cached = getattr(details, "cached_tokens", 0) or 0
+        cost = compute_cost(in_tok, out_tok, cached)
+        log.info(
+            "llm ok model=%s in=%d cached=%d out=%d cost=$%s latency=%.2fs",
+            MODEL, in_tok, cached, out_tok, cost, latency,
+        )
+        return CallResult(resp.output_parsed, in_tok, out_tok, cost, latency, cached)
     raise LLMCallFailed("unreachable")

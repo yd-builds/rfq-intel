@@ -1,6 +1,7 @@
 import httpx
 import pytest
 from openai import APIConnectionError
+from decimal import Decimal
 
 import llm
 from schemas import Invoice
@@ -74,3 +75,7 @@ def test_retries_then_succeeds(monkeypatch):
     assert len(calls) == 3
     assert len(sleeps) == 2
     assert result.parsed.invoice_number == "X1"
+
+def test_cached_tokens_are_charged_less():
+    assert llm.compute_cost(1000, 0) == Decimal("0.001")
+    assert llm.compute_cost(1000, 0, cached_tokens=1000) == Decimal("0.00005")
