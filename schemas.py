@@ -20,7 +20,7 @@ class LineItem(BaseModel):
     description: str | None
     part_number: str | None
     quantity: Decimal | None
-    unit: str | None = Field(description="Unit of measure only if written in the document, e.g. pcs, kg, m. Otherwise null. Never assume a unit.")
+    unit: str | None = Field(description="Unit of measure such as pcs, kg, m, only if written in the document. Words like 'each' or 'per item' describe the price, not a unit, so use null for those. Never assume a unit.")
     unit_price: Decimal | None
     line_total: Decimal | None
     material: str | None = Field(description="e.g. 6061-T6 aluminium, 316L stainless")

@@ -4,6 +4,8 @@ from golden_set import CASES
 from llm import extract
 from schemas import RFQ, Invoice
 
+from prompts import system_prompt
+
 SCHEMAS = {"rfq": RFQ, "invoice": Invoice}
 
 
@@ -43,7 +45,7 @@ for case in CASES:
     result = extract(
         case["text"],
         SCHEMAS[doc_type],
-        system=f"Extract {doc_type} data. Use null for anything not stated.",
+        system=system_prompt(doc_type),
     )
     cost += result.cost_usd
     results = compare(result.parsed.model_dump(mode="json"), case["expected"])

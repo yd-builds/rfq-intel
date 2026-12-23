@@ -93,4 +93,20 @@ CASES = [
             ],
         },
     },
+        {
+        "name": "invoice_discount_and_carriage",
+        "doc_type": "invoice",
+        "text": "Invoice 5530 dated 9 February 2026 from Hartley Castings Ltd to Brightline Pumps. 20 x flange, 304 stainless, £15.00 each, £300.00. Less 10% trade discount -£30.00. Carriage £12.00. Subtotal £282.00. VAT £56.40. Total £338.40.",
+        "expected": {
+            "invoice_number": "5530",
+            "issue_date": "2026-02-09",
+            "currency": "GBP",
+            "subtotal": "282",
+            "tax_amount": "56.4",
+            "total": "338.4",
+            "line_items": [
+                {"quantity": "20", "unit_price": "15", "line_total": "300"},
+            ],
+        },
+    },
 ]

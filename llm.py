@@ -12,7 +12,7 @@ load_dotenv()
 log = logging.getLogger(__name__)
 
 MODEL = os.environ["OPENAI_MODEL"]
-client = OpenAI(timeout=30.0, max_retries=0)
+client = OpenAI(timeout=120.0, max_retries=0)
 
 PRICES: dict[str, tuple[Decimal, Decimal]] = {
     MODEL: (Decimal("1.00"), Decimal("5.00")),
